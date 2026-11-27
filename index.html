@@ -1,0 +1,279 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Election Results Entry Form</title>
+</head>
+<body>
+
+    <h1>Election Results Entry Form</h1>
+
+    <form>
+
+        <label>Select State</label>
+        <select name="state_id" id="state">
+            <option value="">Select State</option>
+
+            {% for state in states %}
+                <option value="{{ state.state_id }}">
+                    {{ state.state_name }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <br><br>
+
+        <label>Select LGA</label>
+        <select name="lga_id" id="lga" disabled>
+            <option value="">Select LGA</option>
+        </select>
+        <br><br>
+
+        <label>Select Polling Unit</label>
+        <select name="polling_unit_id" id="polling_unit" disabled>
+            <option value="">Select Polling Unit</option>
+        </select>
+
+        <br><br>
+
+        <h2>Polling Unit Election Results</h2>
+
+        <div id="results">
+            Select a polling unit to view its election results.
+        </div>
+        <hr>
+
+        <h2>Enter Results for a New Polling Unit</h2>
+
+        <label>Polling Unit Name:</label>
+        <input type="text" id="new_pu_name" required>
+
+        <br><br>
+
+        <label>Select Ward:</label>
+        <select id="new_ward">
+            <option value="">Select Ward</option>
+        </select>
+
+        <br><br>
+
+        <div id="party_inputs"></div>
+
+        <br>
+
+        <button type="button" id="save_results">
+            Save Election Results
+        </button>
+
+        <div id="save_message"></div>
+    </form>
+        <hr>
+
+        <h2>Total Election Results by LGA</h2>
+
+        <button type="button" id="view_lga_results">
+            View LGA Results
+        </button>
+
+        <div id="lga_results">
+            Select an LGA and click View LGA Results.
+        </div>
+    <script>
+        document.getElementById("state").addEventListener("change", function() {
+            const stateId = this.value;
+            const lgaDropdown = document.getElementById("lga");
+
+            lgaDropdown.innerHTML = '<option value="">Loading LGAs...</option>';
+            lgaDropdown.disabled = true;
+
+            if (!stateId) {
+                lgaDropdown.innerHTML = '<option value="">Select LGA</option>';
+                return;
+            }
+
+            fetch("/get-lgas/" + stateId)
+                .then(response => response.json())
+                .then(data => {
+                    lgaDropdown.innerHTML = '<option value="">Select LGA</option>';
+
+                    data.forEach(lga => {
+                        const option = document.createElement("option");
+                        option.value = lga.lga_id;
+                        option.textContent = lga.lga_name;
+                        lgaDropdown.appendChild(option);
+                    });
+
+                    lgaDropdown.disabled = false;
+                });
+        });
+document.getElementById("lga").addEventListener("change", function() {
+    const lgaId = this.value;
+    const pollingDropdown = document.getElementById("polling_unit");
+const wardDropdown = document.getElementById("new_ward");
+
+wardDropdown.innerHTML = '<option value="">Loading Wards...</option>';
+wardDropdown.disabled = true;
+
+if (lgaId) {
+    fetch("/get-wards/" + lgaId)
+        .then(response => response.json())
+        .then(data => {
+            wardDropdown.innerHTML = '<option value="">Select Ward</option>';
+
+            data.forEach(ward => {
+                const option = document.createElement("option");
+                option.value = ward.ward_id;
+                option.textContent = ward.ward_name;
+                wardDropdown.appendChild(option);
+            });
+
+            wardDropdown.disabled = false;
+        });
+}
+
+    pollingDropdown.innerHTML = '<option value="">Loading Polling Units...</option>';
+    pollingDropdown.disabled = true;
+
+    if (!lgaId) {
+        pollingDropdown.innerHTML = '<option value="">Select Polling Unit</option>';
+        return;
+    }
+
+    fetch("/get-polling-units/" + lgaId)
+        .then(response => response.json())
+        .then(data => {
+            pollingDropdown.innerHTML = '<option value="">Select Polling Unit</option>';
+
+            data.forEach(unit => {
+                const option = document.createElement("option");
+                option.value = unit.uniqueid;
+                option.textContent = unit.polling_unit_name;
+                pollingDropdown.appendChild(option);
+            });
+
+            pollingDropdown.disabled = false;
+        });
+});
+document.getElementById("polling_unit").addEventListener("change", function() {
+    const pollingUnitId = this.value;
+    const resultsDiv = document.getElementById("results");
+
+    if (!pollingUnitId) {
+        resultsDiv.innerHTML = "Select a polling unit to view its election results.";
+        return;
+    }
+
+    resultsDiv.innerHTML = "Loading results...";
+
+    fetch("/get-results/" + pollingUnitId)
+        .then(response => response.json())
+        .then(data => {
+            if (data.length === 0) {
+                resultsDiv.innerHTML = "No election results found for this polling unit.";
+                return;
+            }
+
+            let html = "<table border='1' cellpadding='8'>";
+            html += "<tr><th>Political Party</th><th>Votes</th></tr>";
+
+            data.forEach(result => {
+                html += "<tr><td>" + result.party_abbreviation +
+                        "</td><td>" + result.party_score + "</td></tr>";
+            });
+
+            html += "</table>";
+            resultsDiv.innerHTML = html;
+        });
+});
+document.getElementById("view_lga_results").addEventListener("click", function() {
+    const lgaId = document.getElementById("lga").value;
+    const resultsDiv = document.getElementById("lga_results");
+
+    if (!lgaId) {
+        resultsDiv.innerHTML = "Please select an LGA first.";
+        return;
+    }
+
+    resultsDiv.innerHTML = "Loading LGA results...";
+
+    fetch("/get-lga-results/" + lgaId)
+        .then(response => response.json())
+        .then(data => {
+            if (data.length === 0) {
+                resultsDiv.innerHTML = "No results found for this LGA.";
+                return;
+            }
+
+            let html = "<table border='1' cellpadding='8'>";
+            html += "<tr><th>Political Party</th><th>Total Votes</th></tr>";
+
+            data.forEach(result => {
+                html += "<tr><td>" + result.party_abbreviation +
+                        "</td><td>" + result.total_score + "</td></tr>";
+            });
+
+            html += "</table>";
+            resultsDiv.innerHTML = html;
+        });
+});
+fetch("/get-parties")
+    .then(response => response.json())
+    .then(data => {
+        const partyInputs = document.getElementById("party_inputs");
+
+        partyInputs.innerHTML = "";
+
+        data.forEach(party => {
+            partyInputs.innerHTML += `
+                <div>
+                    <label>${party.partyname} Votes:</label>
+                    <input type="number"
+                           name="party_${party.party_abbreviation}"
+                           min="0"
+                           value="0"
+                           required>
+                </div>
+                <br>
+            `;
+        });
+    });
+document.getElementById("save_results").addEventListener("click", function() {
+    const puName = document.getElementById("new_pu_name").value;
+    const lgaId = document.getElementById("lga").value;
+    const wardId = document.getElementById("new_ward").value;
+
+    const scores = {};
+
+    document.querySelectorAll("#party_inputs input").forEach(input => {
+        const abbreviation = input.name.replace("party_", "");
+        scores[abbreviation] = input.value;
+    });
+
+    fetch("/save-results", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            pu_name: puName,
+            lga_id: lgaId,
+            ward_id: wardId,
+            scores: scores
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById("save_message").textContent =
+            data.message || data.error;
+    })
+    .catch(error => {
+        document.getElementById("save_message").textContent =
+            "Something went wrong. Please try again.";
+    });
+});
+    </script>
+
+</body>
+</html>
